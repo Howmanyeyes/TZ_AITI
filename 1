@@ -1,0 +1,54 @@
+-- 1. Категории (adjacency list) + транзитивное замыкание (closure table)
+CREATE TABLE categories (
+  id           BIGSERIAL PRIMARY KEY,
+  name         TEXT NOT NULL,
+  parent_id    BIGINT REFERENCES categories(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_categories_parent ON categories(parent_id);
+
+-- Таблица замыканий для произвольной вложенности
+-- ancestor_id = предок, descendant_id = потомок, depth=0 для связи "сам-себе"
+CREATE TABLE category_closure (
+  ancestor_id    BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  descendant_id  BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  depth          INT    NOT NULL,
+  PRIMARY KEY (ancestor_id, descendant_id)
+);
+CREATE INDEX idx_closure_desc_depth ON category_closure(descendant_id, depth);
+
+-- 2. Номенклатура
+CREATE TABLE products (
+  id             BIGSERIAL PRIMARY KEY,
+  name           TEXT NOT NULL,
+  qty_in_stock   INTEGER NOT NULL CHECK (qty_in_stock >= 0),
+  price          NUMERIC(12,2) NOT NULL CHECK (price >= 0),
+  category_id    BIGINT NOT NULL REFERENCES categories(id)
+);
+CREATE INDEX idx_products_category ON products(category_id);
+
+-- 3. Клиенты
+CREATE TABLE customers (
+  id        BIGSERIAL PRIMARY KEY,
+  name      TEXT NOT NULL,
+  address   TEXT
+);
+
+-- 4. Заказы
+CREATE TABLE orders (
+  id            BIGSERIAL PRIMARY KEY,
+  customer_id   BIGINT NOT NULL REFERENCES customers(id),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  status        TEXT NOT NULL DEFAULT 'OPEN'  -- OPEN / PAID / CANCELED
+);
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_created  ON orders(created_at);
+
+-- 5. Позиции заказа
+CREATE TABLE order_items (
+  order_id    BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id  BIGINT NOT NULL REFERENCES products(id),
+  qty         INTEGER NOT NULL CHECK (qty > 0),
+  price_at_order NUMERIC(12,2) NOT NULL,       -- фиксируем цену на момент заказа
+  PRIMARY KEY (order_id, product_id)
+);
+CREATE INDEX idx_order_items_product ON order_items(product_id);

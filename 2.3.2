@@ -1,0 +1,9 @@
+Индексы:
+orders(created_at), order_items(product_id), композитный order_items(product_id, qty) (для покрывающих планов).
+category_closure(descendant_id, depth).
+
+Денормализация: хранить в products поле top_level_category_id (NOT NULL), поддерживать триггером при изменении категории — тогда в 2.3.1 не нужен closure и DISTINCT ON.
+Агрегация: материализованное представление/таблица фактов продаж по дням: (date, product_id, qty_sum, amount_sum) с инкрементальным обновлением (триггер или job). Тогда «топ-5 за месяц» = sum по 30 дням из этой таблицы.
+Партиционирование: orders и order_items по диапазонам даты (created_at), если объёмы → десятки млн строк.
+Кэш: Redis для часто читаемых «топов».
+В PostgreSQL можно заменить closure на ltree (хранить путь root.A.B.C), добавив индекс GIST/GiST; определять категорию 1-го уровня строковой функцией subpath(path, 0, 1).

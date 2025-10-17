@@ -1,0 +1,30 @@
+CREATE OR REPLACE VIEW vw_top5_products_last_month AS
+WITH sales AS (
+  SELECT
+    oi.product_id,
+    SUM(oi.qty) AS total_qty
+  FROM order_items oi
+  JOIN orders o ON o.id = oi.order_id
+  WHERE o.created_at >= now() - INTERVAL '30 days'
+  GROUP BY oi.product_id
+),
+-- для товара берём категорию 1-го уровня (верхнего уровня, где parent_id IS NULL)
+top_level_cat AS (
+  SELECT DISTINCT ON (p.id)
+    p.id AS product_id,
+    top.name AS top_level_category
+  FROM products p
+  JOIN category_closure cc    ON cc.descendant_id = p.category_id
+  JOIN categories       top   ON top.id = cc.ancestor_id
+  WHERE top.parent_id IS NULL
+  ORDER BY p.id, cc.depth DESC  -- берём «самого дальнего» предка c parent_id IS NULL
+)
+SELECT
+  p.name                         AS product_name,
+  tlc.top_level_category         AS category_lvl1,
+  s.total_qty
+FROM sales s
+JOIN products p     ON p.id = s.product_id
+JOIN top_level_cat tlc ON tlc.product_id = p.id
+ORDER BY s.total_qty DESC, p.name
+LIMIT 5;

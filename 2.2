@@ -1,0 +1,8 @@
+SELECT
+  p.id,
+  p.name,
+  COUNT(c.id) AS children_lvl1
+FROM categories p
+LEFT JOIN categories c ON c.parent_id = p.id
+GROUP BY p.id, p.name
+ORDER BY p.id;
